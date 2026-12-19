@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KhataPro — Smart Money & Millionaire Vault</title>
+  <meta name="theme-color" content="#c4f03d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
@@ -251,6 +256,15 @@
     .toast-pop {
       animation: modalSlide 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    #printStatementArea { display: none; }
+    @media print {
+      body { background: #ffffff !important; color: #111827 !important; }
+      .app-shell, #toast, .fixed { display: none !important; }
+      #printStatementArea { display: block !important; padding: 20px; font-family: Plus Jakarta Sans, sans-serif; }
+      #printStatementArea table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 11px; }
+      #printStatementArea th, #printStatementArea td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; }
+      #printStatementArea th { background: #ecfccb; }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-lime-300 selection:text-black">
@@ -386,6 +400,36 @@
       <main class="px-4 pt-4 pb-24 space-y-4">
         <!-- HOME VIEW -->
         <section id="view-home" class="view-panel space-y-4">
+          <!-- Automatic 80%+ Storage Warning Banner (Hidden below 80%) -->
+          <div id="homeStorageWarning" class="hidden rounded-2xl bg-rose-500/15 border border-rose-500/40 p-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 shrink-0"></i>
+              <div class="text-[11px] font-bold text-rose-200 leading-tight">
+                <span id="homeStorageWarnText">Storage is almost full!</span> Backup JSON/CSV soon.
+              </div>
+            </div>
+            <button type="button" id="btnHomeOpenBackup" class="px-2.5 py-1 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold shrink-0">Backup</button>
+          </div>
+
+          <!-- Monthly Budget Alert Card -->
+          <div id="monthlyBudgetCard" class="glass-card rounded-2xl p-3.5">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <i data-lucide="gauge" class="w-4 h-4 text-[#c4f03d]"></i>
+                <span class="text-xs font-bold">Monthly Budget Alert</span>
+              </div>
+              <button id="btnOpenBudgetModal" type="button" class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-[#c4f03d]/15 text-[#c4f03d] hover:bg-[#c4f03d]/25 transition">Set Budget</button>
+            </div>
+            <div class="flex items-baseline justify-between text-xs mb-1.5">
+              <span id="budgetSpentText" class="font-extrabold tabular-nums">Rs. 0 spent</span>
+              <span id="budgetLimitText" class="text-[11px] text-[var(--text-muted)] tabular-nums">of Rs. 15,000</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-black/25 overflow-hidden">
+              <div id="budgetProgressBar" class="h-full rounded-full bg-[#c4f03d] transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <div id="budgetAlertMsg" class="mt-1.5 text-[10px] font-semibold text-[var(--text-muted)]"></div>
+          </div>
+
           <!-- Locations Horizontal Strip -->
           <div>
             <div class="flex items-center justify-between mb-2">
@@ -449,6 +493,18 @@
               Tracks every extra eSewa, Khalti, or Bank transfer charge so you know the real cost of online payments.
             </p>
           </div>
+          <!-- Recurring Monthly Bills (WiFi, Rent, Subscriptions) -->
+          <div class="glass-card rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="calendar-clock" class="w-4 h-4 text-[#c4f03d]"></i> Recurring Bills</h3>
+                <p class="text-[10px] text-[var(--text-muted)]">WiFi, Rent, Electricity • 1-tap pay</p>
+              </div>
+              <button id="btnOpenBillModal" type="button" class="hero-lime rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold flex items-center gap-1 active:scale-95 transition"><i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Bill</button>
+            </div>
+            <div id="recurringBillsList" class="space-y-2"></div>
+          </div>
+
           <button type="button" data-quick-type="transfer" class="w-full hero-lime rounded-2xl py-3 font-bold text-sm flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition">
             <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
             Transfer Between Wallets
@@ -777,9 +833,34 @@
         </div>
       </div>
 
-      <!-- Data Backup Export / Import -->
+      <!-- 4-Digit App Lock (PIN) -->
       <div class="rounded-2xl bg-white/5 border border-white/10 p-3 mb-3">
-        <div class="text-[11px] font-bold text-[#c4f03d] uppercase tracking-wider mb-2">Zero Data Loss Backup</div>
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-[11px] font-bold text-[#c4f03d] uppercase tracking-wider flex items-center gap-1"><i data-lucide="key-round" class="w-3.5 h-3.5"></i> 4-Digit App Lock (PIN)</div>
+          <span id="pinStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/70">Off</span>
+        </div>
+        <div class="flex gap-2">
+          <input id="pinSetupInput" type="password" inputmode="numeric" maxlength="4" placeholder="Enter 4 digits" class="flex-1 rounded-xl bg-black/40 border border-white/15 px-3 py-2 text-xs font-bold tracking-widest outline-none text-white" />
+          <button id="btnSavePin" type="button" class="hero-lime rounded-xl px-3 py-2 text-xs font-extrabold shrink-0">Set PIN</button>
+          <button id="btnRemovePin" type="button" class="hidden rounded-xl border border-rose-500/40 px-2.5 py-2 text-[11px] font-bold text-rose-300 hover:bg-rose-500/10 shrink-0">Off</button>
+        </div>
+        <button id="btnLockNow" type="button" class="hidden mt-2 w-full rounded-xl bg-white/10 hover:bg-white/20 py-1.5 text-[11px] font-bold flex items-center justify-center gap-1"><i data-lucide="lock" class="w-3 h-3"></i> Lock App Now</button>
+      </div>
+
+      <!-- Data Backup Export / Import + CSV/PDF Statement -->
+      <div class="rounded-2xl bg-white/5 border border-white/10 p-3 mb-3">
+        <div class="text-[11px] font-bold text-[#c4f03d] uppercase tracking-wider mb-2">Zero Data Loss Backup &amp; Statements</div>
+        <!-- Live Storage Meter (1 MB Firestore Document Limit) -->
+        <div class="rounded-xl bg-black/35 border border-white/10 p-2.5 mb-2.5">
+          <div class="flex items-center justify-between text-[10px] mb-1">
+            <span class="font-bold text-white/80 flex items-center gap-1"><i data-lucide="hard-drive" class="w-3 h-3 text-[#c4f03d]"></i> Cloud Storage Meter</span>
+            <span id="storageMeterText" class="font-extrabold text-[#d4f953] tabular-nums">0 KB / 1 MB (0%)</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+            <div id="storageMeterBar" class="h-full rounded-full bg-[#c4f03d] transition-all duration-500" style="width: 1%"></div>
+          </div>
+          <div id="storageMeterHint" class="text-[10px] text-white/60 mt-1">Plenty of space left for thousands of entries.</div>
+        </div>
         <div class="grid grid-cols-2 gap-2">
           <button id="btnExportJson" type="button" class="rounded-xl bg-[#1f3312] border border-[#c4f03d]/30 py-2 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#2a4518]">
             <i data-lucide="download" class="w-3.5 h-3.5 text-[#c4f03d]"></i> Export JSON
@@ -788,6 +869,12 @@
             <i data-lucide="upload" class="w-3.5 h-3.5 text-[#c4f03d]"></i> Import JSON
             <input id="inputImportJson" type="file" accept=".json" class="hidden" />
           </label>
+          <button id="btnExportCsv" type="button" class="rounded-xl bg-[#1f3312] border border-emerald-400/30 py-2 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#2a4518]">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i> CSV Export
+          </button>
+          <button id="btnExportPdf" type="button" class="rounded-xl bg-[#1f3312] border border-sky-400/30 py-2 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-[#2a4518]">
+            <i data-lucide="printer" class="w-3.5 h-3.5 text-sky-400"></i> PDF Statement
+          </button>
         </div>
       </div>
 
@@ -815,6 +902,82 @@
       </div>
     </div>
   </div>
+
+  <!-- MODAL: SET MONTHLY BUDGET -->
+  <div id="modalBudget" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="modal-sheet w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] bg-[#101a09] border border-[#c4f03d]/20 p-5 text-[#f3f9e8]">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold">Set Monthly Budget</h3>
+        <button type="button" data-close="modalBudget" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-xs text-white/65 mb-3">Tapaile mahinama kati bhanda badi kharcha garna chahanuhunna? Limit cross hune bittikai warning aauchha.</p>
+      <input id="budgetLimitInput" type="number" min="0" placeholder="e.g., 15000" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-sm font-bold text-white outline-none mb-3" />
+      <button id="btnSaveBudget" type="button" class="w-full hero-lime rounded-2xl py-3 font-extrabold text-sm active:scale-[0.98] transition">Save Budget Limit</button>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD RECURRING BILL -->
+  <div id="modalBill" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="modal-sheet w-full sm:max-w-md rounded-t-[32px] sm:rounded-[32px] bg-[#101a09] border border-[#c4f03d]/20 p-5 text-[#f3f9e8]">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-extrabold">Add Recurring Bill</h3>
+        <button type="button" data-close="modalBill" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-2.5">
+        <input id="billNameInput" type="text" placeholder="Bill name (e.g., WorldLink WiFi, Room Rent)" class="w-full rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-xs text-white outline-none" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="billAmountInput" type="number" min="1" placeholder="Amount (Rs.)" class="rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-xs text-white outline-none" />
+          <input id="billFeeInput" type="number" min="0" placeholder="Fee (optional)" class="rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-xs text-white outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="billDueDayInput" type="number" min="1" max="31" placeholder="Due day (1-31)" class="rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-xs text-white outline-none" />
+          <select id="billWalletInput" class="rounded-xl bg-black/40 border border-white/15 px-3 py-2.5 text-xs font-semibold text-white outline-none">
+            <option value="esewa">eSewa</option>
+            <option value="khalti">Khalti</option>
+            <option value="bank">Bank</option>
+            <option value="cash">Cash</option>
+          </select>
+        </div>
+        <button id="btnSaveBill" type="button" class="w-full hero-lime rounded-2xl py-3 font-extrabold text-sm active:scale-[0.98] transition">Save Monthly Bill</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4-DIGIT PIN LOCK SCREEN -->
+  <div id="pinLockScreen" class="fixed inset-0 z-[70] hidden flex-col items-center justify-center bg-[#091005]/95 backdrop-blur-xl px-6 text-[#f3f9e8]">
+    <div class="w-full max-w-xs text-center space-y-5">
+      <div class="w-16 h-16 mx-auto rounded-3xl hero-lime flex items-center justify-center shadow-2xl">
+        <i data-lucide="lock" class="w-8 h-8 text-[#0f1808]"></i>
+      </div>
+      <div>
+        <h2 class="text-xl font-extrabold">KhataPro Locked</h2>
+        <p id="pinLockHint" class="text-xs text-white/60 mt-1">Enter your 4-digit PIN to unlock</p>
+      </div>
+      <div id="pinDots" class="flex justify-center gap-3 py-1">
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#c4f03d]/50"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#c4f03d]/50"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#c4f03d]/50"></span>
+        <span class="w-3.5 h-3.5 rounded-full border-2 border-[#c4f03d]/50"></span>
+      </div>
+      <div class="grid grid-cols-3 gap-2.5">
+        <button type="button" data-pin-key="1" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">1</button>
+        <button type="button" data-pin-key="2" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">2</button>
+        <button type="button" data-pin-key="3" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">3</button>
+        <button type="button" data-pin-key="4" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">4</button>
+        <button type="button" data-pin-key="5" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">5</button>
+        <button type="button" data-pin-key="6" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">6</button>
+        <button type="button" data-pin-key="7" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">7</button>
+        <button type="button" data-pin-key="8" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">8</button>
+        <button type="button" data-pin-key="9" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">9</button>
+        <button type="button" data-pin-key="clr" class="numpad-key rounded-2xl py-3.5 text-xs font-bold">CLR</button>
+        <button type="button" data-pin-key="0" class="numpad-key rounded-2xl py-3.5 text-lg font-extrabold">0</button>
+        <button type="button" data-pin-key="del" class="numpad-key rounded-2xl py-3.5 flex items-center justify-center"><i data-lucide="delete" class="w-5 h-5"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable PDF Statement Container -->
+  <div id="printStatementArea"></div>
 
   <!-- Toast Container -->
   <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] hidden toast-pop px-4 py-2.5 rounded-2xl bg-[#0f1808] text-[#d4f953] border border-[#c4f03d]/40 text-xs font-bold shadow-2xl whitespace-nowrap"></div>
@@ -876,6 +1039,12 @@
         privacy: false,
         userName: 'Aarav Khadka',
         userPhoto: null,
+        monthlyBudget: 15000,
+        appPin: '',
+        recurringBills: [
+          { id: 'b1', name: 'WiFi Internet', amount: 1200, fee: 10, dueDay: 5, wallet: 'esewa', lastPaidMonth: '' },
+          { id: 'b2', name: 'Room Rent', amount: 6500, fee: 0, dueDay: 1, wallet: 'bank', lastPaidMonth: '' }
+        ],
         vaultBalance: 1450, // Starts at Green Verified Tick (1K)!
         wallets: {
           cash: 3200,
@@ -906,6 +1075,9 @@
         privacy: false,
         userName: state ? state.userName : 'My Profile',
         userPhoto: state ? (state.userPhoto || null) : null,
+        monthlyBudget: 0,
+        appPin: state ? (state.appPin || '') : '',
+        recurringBills: [],
         vaultBalance: 0,
         wallets: { cash: 0, esewa: 0, khalti: 0, bank: 0 },
         transactions: [],
@@ -1060,8 +1232,12 @@
       document.getElementById('heroGoalBar').style.width = `${pct}%`;
       document.getElementById('heroGoalPct').textContent = `${pct}%`;
 
+      renderMonthlyBudget();
       renderHomeWallets();
       renderHomeDebtsSummary();
+      renderRecurringBills();
+      renderPinSettingsUI();
+      renderStorageMeter();
       renderTransactions();
       renderWalletsTab(fees);
       renderDebtsTab();
@@ -1977,8 +2153,342 @@
       showToast('Signed out of Google Sync');
     });
 
+    // ==============================
+    // MONTHLY BUDGET ALERT
+    // ==============================
+    function getCurrentMonthKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function renderMonthlyBudget() {
+      const limit = Number(state.monthlyBudget) || 0;
+      const monthKey = getCurrentMonthKey();
+      const spent = state.transactions
+        .filter(t => t.type === 'expense' && String(t.date || '').startsWith(monthKey))
+        .reduce((sum, t) => sum + (Number(t.amount) || 0) + (Number(t.fee) || 0), 0);
+      document.getElementById('budgetSpentText').textContent = `${fmtRs(spent)} spent this month`;
+      document.getElementById('budgetLimitText').textContent = limit > 0 ? `of ${fmtRs(limit)}` : 'No limit set';
+      const bar = document.getElementById('budgetProgressBar');
+      const msg = document.getElementById('budgetAlertMsg');
+      if (limit <= 0) {
+        bar.style.width = '0%';
+        bar.className = 'h-full rounded-full bg-[#c4f03d] transition-all duration-500';
+        msg.textContent = 'Tap "Set Budget" to enable spending alerts.';
+        msg.className = 'mt-1.5 text-[10px] font-semibold text-[var(--text-muted)]';
+        return;
+      }
+      const pct = Math.min(100, Math.round((spent / limit) * 100));
+      bar.style.width = `${pct}%`;
+      if (spent > limit) {
+        bar.className = 'h-full rounded-full bg-rose-500 transition-all duration-500';
+        msg.textContent = `⚠ Budget crossed by ${fmtRsPlain(spent - limit)}! Spend carefully.`;
+        msg.className = 'mt-1.5 text-[10px] font-bold text-rose-400';
+      } else if (pct >= 75) {
+        bar.className = 'h-full rounded-full bg-amber-400 transition-all duration-500';
+        msg.textContent = `⚠ ${pct}% used — only ${fmtRsPlain(limit - spent)} left this month.`;
+        msg.className = 'mt-1.5 text-[10px] font-bold text-amber-400';
+      } else {
+        bar.className = 'h-full rounded-full bg-[#c4f03d] transition-all duration-500';
+        msg.textContent = `On track! ${pct}% used (${fmtRsPlain(limit - spent)} remaining).`;
+        msg.className = 'mt-1.5 text-[10px] font-semibold text-emerald-400';
+      }
+    }
+
+    document.getElementById('btnOpenBudgetModal').addEventListener('click', () => {
+      document.getElementById('budgetLimitInput').value = state.monthlyBudget || '';
+      openModal('modalBudget');
+    });
+    document.getElementById('btnSaveBudget').addEventListener('click', () => {
+      state.monthlyBudget = Math.max(0, Number(document.getElementById('budgetLimitInput').value) || 0);
+      saveState();
+      closeModal('modalBudget');
+      renderAll();
+      showToast('Monthly budget updated!');
+    });
+
+    // ==============================
+    // RECURRING BILLS
+    // ==============================
+    function renderRecurringBills() {
+      if (!Array.isArray(state.recurringBills)) state.recurringBills = [];
+      const list = document.getElementById('recurringBillsList');
+      const monthKey = getCurrentMonthKey();
+      if (!state.recurringBills.length) {
+        list.innerHTML = `<div class="text-center text-[11px] text-[var(--text-muted)] py-2">No recurring bills yet. Add WiFi, Rent or Subscriptions!</div>`;
+        return;
+      }
+      list.innerHTML = state.recurringBills.map(b => {
+        const paidThisMonth = b.lastPaidMonth === monthKey;
+        const w = WALLETS.find(x => x.id === b.wallet) || WALLETS[0];
+        return `
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-black/20 border border-white/10 px-3 py-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold truncate">${escapeHtml(b.name)}</div>
+              <div class="text-[10px] text-[var(--text-muted)]">Due day ${b.dueDay} • ${w.name}${b.fee > 0 ? ` • Fee Rs. ${b.fee}` : ''}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs font-extrabold tabular-nums">${fmtRs(b.amount)}</span>
+              <button type="button" data-pay-bill="${b.id}" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold ${paidThisMonth ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[#c4f03d] text-[#0f1808]'}" ${paidThisMonth ? 'disabled' : ''}>${paidThisMonth ? 'Paid ✓' : 'Pay'}</button>
+              <button type="button" data-del-bill="${b.id}" class="p-1 opacity-40 hover:opacity-100 hover:text-rose-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('btnOpenBillModal').addEventListener('click', () => openModal('modalBill'));
+    document.getElementById('btnSaveBill').addEventListener('click', () => {
+      const name = document.getElementById('billNameInput').value.trim();
+      const amount = Number(document.getElementById('billAmountInput').value) || 0;
+      const fee = Math.max(0, Number(document.getElementById('billFeeInput').value) || 0);
+      const dueDay = Math.min(31, Math.max(1, Number(document.getElementById('billDueDayInput').value) || 1));
+      const wallet = document.getElementById('billWalletInput').value;
+      if (!name || amount <= 0) { showToast('Enter bill name & amount!'); return; }
+      if (!Array.isArray(state.recurringBills)) state.recurringBills = [];
+      state.recurringBills.push({ id: 'b_' + Date.now(), name, amount, fee, dueDay, wallet, lastPaidMonth: '' });
+      document.getElementById('billNameInput').value = '';
+      document.getElementById('billAmountInput').value = '';
+      document.getElementById('billFeeInput').value = '';
+      document.getElementById('billDueDayInput').value = '';
+      saveState();
+      closeModal('modalBill');
+      renderAll();
+      showToast('Recurring bill added!');
+    });
+
+    document.addEventListener('click', (e) => {
+      const payBtn = e.target.closest('[data-pay-bill]');
+      if (payBtn) {
+        const b = (state.recurringBills || []).find(x => x.id === payBtn.dataset.payBill);
+        if (b) {
+          const fee = Number(b.fee) || 0;
+          state.wallets[b.wallet] = (state.wallets[b.wallet] || 0) - Number(b.amount) - fee;
+          state.transactions.unshift({
+            id: 't_' + Date.now(),
+            type: 'expense',
+            amount: Number(b.amount),
+            fee,
+            wallet: b.wallet,
+            category: 'Bills & Rent',
+            note: `${b.name} (Recurring Bill)`,
+            date: new Date().toISOString()
+          });
+          b.lastPaidMonth = getCurrentMonthKey();
+          saveState();
+          renderAll();
+          showToast(`${b.name} marked paid!`);
+        }
+      }
+      const delBill = e.target.closest('[data-del-bill]');
+      if (delBill) {
+        state.recurringBills = (state.recurringBills || []).filter(x => x.id !== delBill.dataset.delBill);
+        saveState();
+        renderAll();
+        showToast('Bill removed');
+      }
+    });
+
+    // ==============================
+    // CSV & PDF STATEMENT EXPORT
+    // ==============================
+    document.getElementById('btnExportCsv').addEventListener('click', () => {
+      const rows = [['Date', 'Type', 'Category', 'Wallet', 'To Wallet', 'Amount (NPR)', 'Service Fee (NPR)', 'Note']];
+      for (const tx of state.transactions) {
+        const safeNote = String(tx.note || '').replace(/"/g, '""');
+        rows.push([String(tx.date || '').slice(0, 10), tx.type, tx.category, tx.wallet, tx.toWallet || '', tx.amount, tx.fee || 0, `"${safeNote}"`]);
+      }
+      const csv = rows.map(r => r.join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `khatapro-statement-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV Statement downloaded!');
+    });
+
+    document.getElementById('btnExportPdf').addEventListener('click', () => {
+      const { income, expense, fees } = getTotals();
+      const area = document.getElementById('printStatementArea');
+      const rowsHtml = state.transactions.map(tx => `
+        <tr>
+          <td>${escapeHtml(String(tx.date || '').slice(0, 10))}</td>
+          <td>${escapeHtml(tx.type)}</td>
+          <td>${escapeHtml(tx.category)}</td>
+          <td>${escapeHtml(tx.wallet)}</td>
+          <td>Rs. ${Math.round(Number(tx.amount) || 0).toLocaleString('en-IN')}</td>
+          <td>Rs. ${Math.round(Number(tx.fee) || 0).toLocaleString('en-IN')}</td>
+          <td>${escapeHtml(tx.note || '')}</td>
+        </tr>
+      `).join('');
+      area.innerHTML = `
+        <h1 style="font-size:20px;margin:0;">KhataPro Account Statement</h1>
+        <p style="font-size:12px;color:#4b5563;margin:4px 0 12px;">User: ${escapeHtml(state.userName)} • Generated: ${new Date().toLocaleString()}</p>
+        <p style="font-size:12px;margin:0;"><b>Main Balance:</b> Rs. ${Math.round(getTotalMainBalance()).toLocaleString('en-IN')} | <b>Saving Vault:</b> Rs. ${Math.round(state.vaultBalance).toLocaleString('en-IN')} | <b>Added:</b> Rs. ${Math.round(income).toLocaleString('en-IN')} | <b>Kharcha:</b> Rs. ${Math.round(expense).toLocaleString('en-IN')} | <b>Service Fees:</b> Rs. ${Math.round(fees).toLocaleString('en-IN')}</p>
+        <table><thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Wallet</th><th>Amount</th><th>Fee</th><th>Note</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="7">No transactions</td></tr>'}</tbody></table>
+      `;
+      window.print();
+    });
+
+    // ==============================
+    // 4-DIGIT APP LOCK (PIN)
+    // ==============================
+    let pinEntry = '';
+
+    function renderPinSettingsUI() {
+      const hasPin = !!(state.appPin && /^\d{4}$/.test(state.appPin));
+      const badge = document.getElementById('pinStatusBadge');
+      if (badge) {
+        badge.textContent = hasPin ? 'Active 🔒' : 'Off';
+        badge.className = hasPin
+          ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400'
+          : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-white/70';
+      }
+      const rem = document.getElementById('btnRemovePin');
+      const lockBtn = document.getElementById('btnLockNow');
+      if (rem) rem.classList.toggle('hidden', !hasPin);
+      if (lockBtn) lockBtn.classList.toggle('hidden', !hasPin);
+    }
+
+    function updatePinDots() {
+      const dots = document.querySelectorAll('#pinDots span');
+      dots.forEach((d, idx) => {
+        d.className = idx < pinEntry.length
+          ? 'w-3.5 h-3.5 rounded-full bg-[#c4f03d] border-2 border-[#c4f03d] scale-110 transition'
+          : 'w-3.5 h-3.5 rounded-full border-2 border-[#c4f03d]/50 transition';
+      });
+    }
+
+    function showPinLock() {
+      pinEntry = '';
+      updatePinDots();
+      document.getElementById('pinLockHint').textContent = 'Enter your 4-digit PIN to unlock';
+      const sEl = document.getElementById('pinLockScreen');
+      sEl.classList.remove('hidden');
+      sEl.classList.add('flex');
+    }
+
+    function hidePinLock() {
+      const sEl = document.getElementById('pinLockScreen');
+      sEl.classList.add('hidden');
+      sEl.classList.remove('flex');
+    }
+
+    document.getElementById('btnSavePin').addEventListener('click', () => {
+      const val = document.getElementById('pinSetupInput').value.trim();
+      if (!/^\d{4}$/.test(val)) { showToast('PIN must be exactly 4 digits!'); return; }
+      state.appPin = val;
+      document.getElementById('pinSetupInput').value = '';
+      saveState();
+      renderPinSettingsUI();
+      showToast('4-digit PIN lock enabled!');
+    });
+    document.getElementById('btnRemovePin').addEventListener('click', () => {
+      state.appPin = '';
+      saveState();
+      renderPinSettingsUI();
+      showToast('App Lock turned off');
+    });
+    document.getElementById('btnLockNow').addEventListener('click', () => {
+      closeModal('modalSyncApk');
+      showPinLock();
+    });
+
+    document.addEventListener('click', (e) => {
+      const k = e.target.closest('[data-pin-key]');
+      if (!k) return;
+      const v = k.dataset.pinKey;
+      if (v === 'clr') pinEntry = '';
+      else if (v === 'del') pinEntry = pinEntry.slice(0, -1);
+      else if (pinEntry.length < 4) pinEntry += v;
+      updatePinDots();
+      if (pinEntry.length === 4) {
+        if (pinEntry === state.appPin) {
+          hidePinLock();
+          showToast('Unlocked!');
+        } else {
+          document.getElementById('pinLockHint').textContent = 'Wrong PIN! Try again.';
+          pinEntry = '';
+          setTimeout(updatePinDots, 180);
+        }
+      }
+    });
+
+    // Register Service Worker for offline PWA support (only on http/https)
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // ==============================
+    // CLOUD STORAGE METER (1 MB LIMIT) + 80% WARNING
+    // ==============================
+    const MAX_DOC_BYTES = 1024 * 1024; // 1 MB Firestore single-doc limit
+    let warnedStorage80 = false;
+
+    function getStateByteSize() {
+      try {
+        return new Blob([JSON.stringify(state)]).size;
+      } catch {
+        return JSON.stringify(state).length;
+      }
+    }
+
+    function renderStorageMeter() {
+      const bytes = getStateByteSize();
+      const kb = bytes / 1024;
+      const pctRaw = (bytes / MAX_DOC_BYTES) * 100;
+      const pctDisplay = pctRaw < 1 ? pctRaw.toFixed(1) : Math.round(pctRaw);
+      const pctBar = Math.min(100, Math.max(1.5, pctRaw));
+
+      const textEl = document.getElementById('storageMeterText');
+      const barEl = document.getElementById('storageMeterBar');
+      const hintEl = document.getElementById('storageMeterHint');
+      const warnBanner = document.getElementById('homeStorageWarning');
+      const warnText = document.getElementById('homeStorageWarnText');
+
+      if (textEl) textEl.textContent = `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB / 1 MB (${pctDisplay}%)`;
+      if (barEl) barEl.style.width = `${pctBar}%`;
+
+      if (pctRaw >= 80) {
+        if (barEl) barEl.className = 'h-full rounded-full bg-rose-500 transition-all duration-500';
+        if (textEl) textEl.className = 'font-extrabold text-rose-400 tabular-nums';
+        if (hintEl) {
+          hintEl.textContent = '⚠ Storage 80%+ full! Export JSON/CSV backup & Start Fresh soon.';
+          hintEl.className = 'text-[10px] font-bold text-rose-400 mt-1';
+        }
+        if (warnBanner) warnBanner.classList.remove('hidden');
+        if (warnText) warnText.textContent = `Storage ${pctDisplay}% full (${Math.round(kb)} KB / 1 MB)!`;
+        if (!warnedStorage80) {
+          warnedStorage80 = true;
+          showToast('⚠ Storage 80%+ full! Please export JSON backup.');
+        }
+      } else if (pctRaw >= 60) {
+        if (barEl) barEl.className = 'h-full rounded-full bg-amber-400 transition-all duration-500';
+        if (textEl) textEl.className = 'font-extrabold text-amber-300 tabular-nums';
+        if (hintEl) {
+          hintEl.textContent = 'Getting fuller — consider exporting a periodic JSON backup.';
+          hintEl.className = 'text-[10px] font-semibold text-amber-300 mt-1';
+        }
+        if (warnBanner) warnBanner.classList.add('hidden');
+      } else {
+        if (barEl) barEl.className = 'h-full rounded-full bg-[#c4f03d] transition-all duration-500';
+        if (textEl) textEl.className = 'font-extrabold text-[#d4f953] tabular-nums';
+        if (hintEl) {
+          hintEl.textContent = 'Plenty of space left for thousands of digital entries.';
+          hintEl.className = 'text-[10px] text-white/60 mt-1';
+        }
+        if (warnBanner) warnBanner.classList.add('hidden');
+      }
+    }
+
+    const btnHomeOpenBackup = document.getElementById('btnHomeOpenBackup');
+    if (btnHomeOpenBackup) btnHomeOpenBackup.addEventListener('click', openSyncModal);
+
     // Init
     renderAll();
+    if (state.appPin && /^\d{4}$/.test(state.appPin)) showPinLock();
     initFirebase();
   </script>
 </body>
